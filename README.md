@@ -27,12 +27,13 @@ Every LLM evaluation suite for regulatory and financial documents is US/EU-centr
 |---|---|
 | Listing metadata | ✅ 11,957 orders, Nov 2004 – Jul 2026 — [on HuggingFace](https://huggingface.co/datasets/siddharthgaur/indic-reg-bench) |
 | Document fetcher | ✅ working, resumable |
-| Evaluation harness | ✅ pip-installable, 82 tests passing in CI (2 skipped), all five tasks exercised end to end |
+| Evaluation harness | ✅ pip-installable, tested in CI, all five tasks exercised end to end |
 | Labelling CLI | ✅ T1, T4 and T5; triages each order and keeps corrigenda and scans out of the queue |
 | Benchmark sample | ✅ 2,000 orders selected (stratified by year, seed 42) |
 | Document text | ✅ 1,986 of 2,000 fetched, 70M characters, 2008–2026 |
 | Gold set | ❌ 0 of a target **150** |
 | Baselines | ✅ two implemented and runnable — regex floor, and a local LLM via Ollama (free, no key) |
+| Scoring | ✅ `indic-reg-bench score`: 95% bootstrap intervals, paired differences, with and without the illiquid options family |
 | Baseline scores | ❌ blocked on the gold set |
 
 **The target was 400–600, then 200, and is now 150.** The first figure was set
@@ -122,6 +123,14 @@ python scripts/build_splits.py --target 2000   # stratified sample, seed 42
 python scripts/fetch_orders.py --fetch-set     # fetch PDFs + extract text
 ```
 
+To label, you only need the orders in the labelling queue. This skips the listing
+scrape and fetches them in labelling order, about 10 seconds each:
+
+```bash
+python scripts/fetch_orders.py --queue --limit 50
+python scripts/label.py --task t1
+```
+
 Both scrapers are rate-limited to 1.5 s/request and resumable. `sebi.gov.in` drops connections regularly; failed pages are retried.
 
 ## Evaluate a system
@@ -158,7 +167,18 @@ python scripts/build_eval_set.py --labels labels/t1.jsonl          # gold
 python scripts/build_eval_set.py --labels predictions/<system>.t1_extraction.jsonl   # silver
 ```
 
-These files embed full order text and are gitignored for the same reason the corpus is: nothing here redistributes SEBI documents. Rebuild them locally.
+For T1 there is a shorter path that needs no order text. It joins saved predictions to
+labels, so scoring does not re-run any model:
+
+```bash
+indic-reg-bench score --labels labels/t1.jsonl --predictions predictions/regex-baseline.t1_extraction.jsonl predictions/<system>.t1_extraction.jsonl
+```
+
+Every number carries a 95% bootstrap interval over orders, and systems are compared by their
+paired difference on the same orders. It works from the first two labelled orders, and the
+interval shows how little two orders say. Model-written and assisted labels are refused.
+
+The files `build_eval_set.py` writes embed full order text and are gitignored for the same reason the corpus is: nothing here redistributes SEBI documents. Rebuild them locally.
 
 ### Silver labels
 

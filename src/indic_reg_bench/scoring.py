@@ -41,6 +41,10 @@ def normalise_name(name: str) -> str:
 
 
 def _prf(tp: int, n_pred: int, n_gold: int) -> dict[str, float]:
+    # Nothing to find and nothing claimed is a correct answer. An order abated on
+    # death finds no violation, and a system that says so was scored a miss.
+    if not n_pred and not n_gold:
+        return {"precision": 1.0, "recall": 1.0, "f1": 1.0}
     p = tp / n_pred if n_pred else 0.0
     r = tp / n_gold if n_gold else 0.0
     f = 2 * p * r / (p + r) if p + r else 0.0
