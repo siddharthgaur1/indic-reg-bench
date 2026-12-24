@@ -55,6 +55,9 @@ that will be labelled, so scoring later is a join rather than a re-run:
 python scripts/run_baseline.py --system path/to/your_system.py --task t1_extraction --limit 150
 ```
 
+Once labels exist, `indic-reg-bench score --predictions <files>` joins them without re-running
+anything, and reports intervals.
+
 One task per run (`--task`, default `t1_extraction`); output goes to
 `predictions/<system>.<task>.jsonl`.
 

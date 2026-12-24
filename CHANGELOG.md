@@ -2,6 +2,12 @@
 
 All notable changes to indic-reg-bench, grouped by work period. Commit hashes refer to `siddharthgaur1/indic-reg-bench`.
 
+## 2026-12-24 — Scoring with intervals, and a shorter way into labelling
+
+- Added `indic-reg-bench score`: scores saved T1 predictions against labels with 95% bootstrap intervals and paired differences, with and without the illiquid stock options family. The README promised both views; nothing computed them.
+- Fixed a system being scored 0 for correctly reporting no violated provisions. Precision, recall and F1 are now 1 when the label and the answer are both empty. No published score changes, because none exists.
+- `fetch_orders.py --queue` fetches only the labelling queue, in labelling order, from committed files. Labelling no longer needs the listing scrape or the full 2,000-order fetch.
+
 ## 2026-11-01 — Labelling workflow and T4/T5 eval rows
 
 - `build_eval_set.py` now writes one row per T4 question and T5 span. Before this, T4/T5 gold could not be scored at all.

@@ -13,6 +13,8 @@ not an anchor, so the href has to be pulled out of the iframe's query string.
 """
 
 import argparse
+import csv
+import json
 import re
 import sqlite3
 import sys
@@ -81,14 +83,38 @@ def extract_text(pdf_bytes: bytes) -> tuple[str, int]:
     return "\n\n".join(pages), len(pages)
 
 
-def fetch(db_path: Path, limit: int | None, use_fetch_set: bool = False) -> None:
+def queue_rows() -> list[tuple[str, str, str]]:
+    """The test labelling queue, in labelling order, from committed files only.
+
+    So labelling can start after fetching the first few dozen orders, without
+    scraping the listing or fetching the whole sample. A few queued orders are
+    not in the listing; their date comes from the month in the URL, which is all
+    the split needs.
+    """
+    queue = json.loads((REPO / "data" / "splits" / "test_queue_ids.json").read_text(encoding="utf-8"))
+    with (REPO / "release" / "listing.csv").open(encoding="utf-8", newline="") as f:
+        listed = {r["url"]: (r["order_date"], r["title"]) for r in csv.DictReader(f)}
+    rows = []
+    for url in queue:
+        if url in listed:
+            rows.append((url, *listed[url]))
+            continue
+        month, slug = url.split("/")[-2:]
+        date = datetime.strptime(month, "%b-%Y").strftime("%Y-%m-01")
+        rows.append((url, date, slug.rsplit("_", 1)[0].replace("-", " ")))
+    return rows
+
+
+def fetch(db_path: Path, limit: int | None, use_fetch_set: bool = False, use_queue: bool = False) -> None:
     conn = init_db(db_path)
 
     # Prefer this repo's own `listing` table (scrape_listing.py); fall back to
     # the sebi-explorer DB, which is all that existed before it.
     has_listing = conn.execute(
         "SELECT name FROM sqlite_master WHERE type='table' AND name='listing'").fetchone()
-    if has_listing:
+    if use_queue:
+        rows = queue_rows()
+    elif has_listing:
         has_set = conn.execute(
             "SELECT name FROM sqlite_master WHERE type='table' AND name='fetch_set'").fetchone()
         if use_fetch_set and has_set:
@@ -153,5 +179,7 @@ if __name__ == "__main__":
     ap.add_argument("--limit", type=int, default=None)
     ap.add_argument("--fetch-set", action="store_true",
                     help="fetch only the stratified sample from build_splits.py")
+    ap.add_argument("--queue", action="store_true",
+                    help="fetch only the test labelling queue, in labelling order; needs no listing scrape")
     args = ap.parse_args()
-    fetch(args.db, args.limit, args.fetch_set)
+    fetch(args.db, args.limit, args.fetch_set, args.queue)

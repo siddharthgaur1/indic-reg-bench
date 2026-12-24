@@ -6,8 +6,9 @@ import argparse
 import sys
 from pathlib import Path
 
+from .compare import report
 from .evaluate import evaluate, format_report, results_to_json
-from .scoring import SCORERS
+from .scoring import SCORERS, score_extraction
 
 TASKS = list(SCORERS)
 
@@ -23,6 +24,12 @@ def main(argv: list[str] | None = None) -> int:
     ev.add_argument("--tasks", nargs="+", default=TASKS, choices=TASKS)
     ev.add_argument("--json", type=Path, help="also write results as JSON here")
 
+    sc = sub.add_parser("score", help="score saved T1 predictions against labels, with intervals")
+    sc.add_argument("--labels", type=Path, default=Path("labels/t1.jsonl"))
+    sc.add_argument("--predictions", type=Path, nargs="+", required=True,
+                    help="files from scripts/run_baseline.py; the first is the reference for differences")
+    sc.add_argument("--all-metrics", action="store_true", help="include precision and recall")
+
     sub.add_parser("tasks", help="list task ids")
 
     args = ap.parse_args(argv)
@@ -30,6 +37,18 @@ def main(argv: list[str] | None = None) -> int:
     if args.cmd == "tasks":
         for t in TASKS:
             print(t)
+        return 0
+
+    if args.cmd == "score":
+        if not args.labels.exists():
+            print(f"no labels at {args.labels} - label some orders with scripts/label.py first", file=sys.stderr)
+            return 1
+        try:
+            print(report(args.labels, args.predictions,
+                         list(score_extraction({}, {})) if args.all_metrics else None), end="")
+        except ValueError as e:
+            print(e, file=sys.stderr)
+            return 1
         return 0
 
     results = evaluate(args.system, args.data, args.tasks)
